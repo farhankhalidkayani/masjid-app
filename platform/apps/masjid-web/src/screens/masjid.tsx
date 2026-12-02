@@ -17,17 +17,19 @@ export function MasjidPage({ id }: { id: string }) {
   if (!masjid.data) return <section><h1>{t("org.notFoundTitle")}</h1><ErrorText error={masjid.error} /><p><Link to="/">{t("common.back")}</Link></p></section>;
   const m = masjid.data;
   return (
-    <section aria-labelledby="h">
+    <section aria-labelledby="h" className="page">
       <p><Link to={`/orgs/${m.orgId}`}>{org ? <bdi>{org.name}</bdi> : t("common.back")}</Link></p>
       <h1 id="h"><bdi>{m.name}</bdi></h1>
       {!can("masjid.write") && !can("masjid.times.write") && <p className="notice">{t("masjid.readOnly")}</p>}
       <TimesEditor masjidId={id} canEdit={can("masjid.times.write")} timeZone={m.timeZone} />
-      <h2>{t("masjid.details")}</h2>
-      <MasjidForm
-        initial={{ name: m.name, slug: m.slug, latitude: m.latitude, longitude: m.longitude, timeZone: m.timeZone, method: m.method, asr: m.asr }}
-        editSlug={false} disabled={!can("masjid.write")} submitLabel={t("masjid.saveDetails")}
-        onSubmit={async ({ slug: _slug, ...patch }) => { await api.updateMasjid(id, patch); masjid.reload(); }}
-      />
+      <section aria-labelledby="mdh">
+        <h2 id="mdh">{t("masjid.details")}</h2>
+        <MasjidForm
+          initial={{ name: m.name, slug: m.slug, latitude: m.latitude, longitude: m.longitude, timeZone: m.timeZone, method: m.method, asr: m.asr }}
+          editSlug={false} disabled={!can("masjid.write")} submitLabel={t("masjid.saveDetails")}
+          onSubmit={async ({ slug: _slug, ...patch }) => { await api.updateMasjid(id, patch); masjid.reload(); }}
+        />
+      </section>
       <JumuahCard masjidId={id} canEdit={can("masjid.times.write")} />
       <SpecialCard masjidId={id} canEdit={can("masjid.times.write")} />
       <AnnouncementsCard masjidId={id} canWrite={can("announcements.write")} />
@@ -65,10 +67,10 @@ function TimesForm({ view, canEdit, masjidId, timeZone, saved, onDirty, onSaved 
     setForm((f) => ({ ...f, [p]: { ...f[p], [k]: v, ...(v && k === "iqamah" ? { after: "" } : {}), ...(v && k === "after" ? { iqamah: "" } : {}) } }));
   };
   return (
-    <form onSubmit={s.onSubmit()} aria-labelledby="th">
+    <form onSubmit={s.onSubmit()} aria-labelledby="th" className="wide">
       <h2 id="th">{t("times.title", { date: view.date, tz: timeZone })}</h2>
       <p>{t("times.intro")}</p>
-      <table>
+      <table className="times">
         <thead><tr><th>{t("times.colPrayer")}</th><th>{t("times.colCurrent")}</th><th>{t("times.colAdhan")}</th><th>{t("times.colIqamah")}</th></tr></thead>
         <tbody>
           {PRAYERS.map((p) => {
@@ -76,9 +78,9 @@ function TimesForm({ view, canEdit, masjidId, timeZone, saved, onDirty, onSaved 
             return (
               <tr key={p}>
                 <th scope="row">{name}</th>
-                <td><span dir="ltr">{time(x.adhan)}</span> <small>{x.source === "admin" ? t("times.setByYou") : x.approximated ? t("times.calculatedEstimated") : t("times.calculated")}</small>{x.iqamahAfter !== undefined && x.iqamah && <small> · {t("times.iqamahIs", { time: time(x.iqamah) })}</small>}</td>
-                <td><input dir="ltr" type="time" aria-label={t("times.adhanOf", { prayer: name })} disabled={!canEdit} value={form[p].adhan} onChange={(e) => set(p, "adhan", e.target.value)} /></td>
-                <td>{p === "sunrise" ? "-" : (
+                <td data-label={t("times.colCurrent")}><span dir="ltr">{time(x.adhan)}</span> <small>{x.source === "admin" ? t("times.setByYou") : x.approximated ? t("times.calculatedEstimated") : t("times.calculated")}</small>{x.iqamahAfter !== undefined && x.iqamah && <small> · {t("times.iqamahIs", { time: time(x.iqamah) })}</small>}</td>
+                <td data-label={t("times.colAdhan")}><input dir="ltr" type="time" aria-label={t("times.adhanOf", { prayer: name })} disabled={!canEdit} value={form[p].adhan} onChange={(e) => set(p, "adhan", e.target.value)} /></td>
+                <td data-label={t("times.colIqamah")}>{p === "sunrise" ? "-" : (
                   <span className="iq">
                     <input dir="ltr" type="time" aria-label={t("times.iqamahOf", { prayer: name })} disabled={!canEdit} value={form[p].iqamah} onChange={(e) => set(p, "iqamah", e.target.value)} />
                     <input dir="ltr" type="number" min={0} max={180} step={1} className="mins" aria-label={t("times.afterOf", { prayer: name })} disabled={!canEdit} value={form[p].after} onChange={(e) => set(p, "after", e.target.value)} />

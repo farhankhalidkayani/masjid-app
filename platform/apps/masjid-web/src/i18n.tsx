@@ -1,11 +1,13 @@
 // In-house i18n (ADR 0007). English is the source catalog; ar and ur must define every key (enforced by the type below).
 // NOTE: the Arabic and Urdu texts are drafts written without a native reviewer. Have native speakers review them before release.
+import { Icon } from "./icons.tsx";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 const en = {
   "lang.label": "Language",
   "common.loading": "Loading...", "common.back": "Back", "common.email": "Email", "common.password": "Password",
   "nav.main": "Main", "nav.home": "Home", "nav.security": "Security", "nav.signOut": "Sign out",
+  "app.name": "Masjid Platform", "brand.tagline": "Prayer times, members and giving for your masjid and school.", "theme.toLight": "Switch to the light theme", "theme.toDark": "Switch to the dark theme", "nav.skip": "Skip to content",
   "notFound.title": "Page not found", "notFound.home": "Go home",
 
   "signin.title": "Sign in", "signin.forgot": "Forgot password?", "signin.create": "Create an account",
@@ -162,6 +164,7 @@ const ar: Record<Key, string> = {
   "lang.label": "اللغة",
   "common.loading": "جارٍ التحميل...", "common.back": "رجوع", "common.email": "البريد الإلكتروني", "common.password": "كلمة المرور",
   "nav.main": "التنقل الرئيسي", "nav.home": "الرئيسية", "nav.security": "الأمان", "nav.signOut": "تسجيل الخروج",
+  "app.name": "منصة المسجد", "brand.tagline": "أوقات الصلاة والأعضاء والتبرعات لمسجدك ومدرستك.", "theme.toLight": "التبديل إلى المظهر الفاتح", "theme.toDark": "التبديل إلى المظهر الداكن", "nav.skip": "انتقل إلى المحتوى",
   "notFound.title": "الصفحة غير موجودة", "notFound.home": "العودة إلى الرئيسية",
 
   "signin.title": "تسجيل الدخول", "signin.forgot": "هل نسيت كلمة المرور؟", "signin.create": "إنشاء حساب",
@@ -317,6 +320,7 @@ const ur: Record<Key, string> = {
   "lang.label": "زبان",
   "common.loading": "لوڈ ہو رہا ہے...", "common.back": "واپس", "common.email": "ای میل", "common.password": "پاس ورڈ",
   "nav.main": "مرکزی نیویگیشن", "nav.home": "ہوم", "nav.security": "سیکیورٹی", "nav.signOut": "سائن آؤٹ",
+  "app.name": "مسجد پلیٹ فارم", "brand.tagline": "آپ کی مسجد اور مدرسے کے لیے اوقاتِ نماز، اراکین اور عطیات۔", "theme.toLight": "روشن تھیم پر جائیں", "theme.toDark": "گہری تھیم پر جائیں", "nav.skip": "مواد پر جائیں",
   "notFound.title": "صفحہ نہیں ملا", "notFound.home": "ہوم پر جائیں",
 
   "signin.title": "سائن ان", "signin.forgot": "پاس ورڈ بھول گئے؟", "signin.create": "اکاؤنٹ بنائیں",
@@ -533,6 +537,7 @@ export function LanguageSwitcher() {
   const { locale, setLocale, t } = useT();
   return (
     <label className="lang">
+      <Icon name="globe" size={16} />
       <span>{t("lang.label")}</span>
       <select value={locale} onChange={(e) => setLocale(e.target.value as Locale)}>
         {LOCALES.map((l) => <option key={l.code} value={l.code} lang={l.code}>{l.name}</option>)}

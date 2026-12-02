@@ -97,8 +97,12 @@ describe("browser safety", () => {
     expect(offenders([...webSource, ...source.filter((f) => f.startsWith("apps/api/"))], (s) => /dangerouslySetInnerHTML|\.innerHTML\s*=/.test(s))).toEqual([]);
     expect(offenders(publicScripts, (s) => /\.innerHTML\s*=/.test(s), ["apps/api/public/widget.js"])).toEqual([]);
   });
-  it("browser storage is only used for the language choice; sessions live in an HttpOnly cookie", () => {
-    expect(offenders(webSource, (s) => /\b(localStorage|sessionStorage)\b/.test(s), ["apps/masjid-web/src/i18n.tsx"])).toEqual([]);
+  it("browser storage is only used for the language and theme choices; sessions live in an HttpOnly cookie", () => {
+    expect(offenders(webSource, (s) => /\b(localStorage|sessionStorage)\b/.test(s), ["apps/masjid-web/src/i18n.tsx", "apps/masjid-web/src/theme.ts"])).toEqual([]);
+    // the theme module may store exactly one thing: "light" or "dark" under its own key
+    const theme = stripComments(read("apps/masjid-web/src/theme.ts"));
+    expect(theme.match(/\.(setItem|getItem)\(/g)).toHaveLength(2);
+    expect(theme).toMatch(/const KEY = "theme"/);
     expect(offenders(webSource, (s) => /document\.cookie/.test(s))).toEqual([]);
   });
   it("every request from the admin goes through the API client (which adds the CSRF header and error handling)", () => {

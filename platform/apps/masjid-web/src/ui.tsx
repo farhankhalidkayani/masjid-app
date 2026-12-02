@@ -2,7 +2,9 @@ import { Children, cloneElement, createContext, isValidElement, useCallback, use
 import type { Api, Me } from "./api.ts";
 import { useT } from "./i18n.tsx";
 import { describeError, needsMfaEnrollment } from "./logic.ts";
+import { Icon, StarMark } from "./icons.tsx";
 import { Link } from "./router.tsx";
+import { currentTheme, setTheme, type Theme } from "./theme.ts";
 
 export interface AppState { api: Api; me: Me; refresh: () => Promise<void>; signOut: () => Promise<void> }
 export const AppContext = createContext<AppState | null>(null);
@@ -54,4 +56,36 @@ export function useSubmit<A extends unknown[]>(fn: (...a: A) => Promise<unknown>
   };
   const onSubmit = (...a: A) => (e: FormEvent) => { e.preventDefault(); void run(...a); };
   return { busy, error, run, onSubmit };
+}
+
+/** Light / dark switch. The label says what pressing it does; it follows the system until the person chooses. */
+export function ThemeToggle() {
+  const { t } = useT();
+  const [theme, set] = useState<Theme>(currentTheme);
+  useEffect(() => { const on = () => set(currentTheme()); addEventListener("themechange", on); return () => removeEventListener("themechange", on); }, []);
+  const next: Theme = theme === "dark" ? "light" : "dark";
+  return <button type="button" className="icon-btn" aria-label={t(next === "dark" ? "theme.toDark" : "theme.toLight")} onClick={() => setTheme(next)}><Icon name={theme === "dark" ? "sun" : "moon"} /></button>;
+}
+
+export function Brand({ to }: { to?: string }) {
+  const { t } = useT();
+  const inner = <><StarMark size={30} /><span>{t("app.name")}</span></>;
+  return to ? <Link to={to} className="brand">{inner}</Link> : <span className="brand">{inner}</span>;
+}
+
+/** Skeleton line instead of a bare "Loading..." (the text stays for screen readers and tests). */
+export function Loading() {
+  const { t } = useT();
+  return <p className="loading" role="status"><span className="bar" aria-hidden="true" /><span>{t("common.loading")}</span></p>;
+}
+
+/** An empty list says so kindly and, when it can, shows the next step. */
+export function EmptyState({ title, children }: { title: string; children?: ReactNode }) {
+  return <div className="empty"><StarMark size={36} /><p className="empty-title">{title}</p>{children && <div className="empty-body">{children}</div>}</div>;
+}
+
+/** Skips the navigation for keyboard and screen-reader users. */
+export function SkipLink() {
+  const { t } = useT();
+  return <button type="button" className="skip" onClick={() => document.getElementById("main")?.focus()}>{t("nav.skip")}</button>;
 }

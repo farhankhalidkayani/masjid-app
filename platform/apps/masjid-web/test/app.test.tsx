@@ -23,7 +23,7 @@ async function renderApp(api: Api, locale?: "en" | "ar" | "ur") {
   await waitFor(() => expect(screen.queryByText("Loading...")).toBeNull());
   return r;
 }
-afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; });
+afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.lang = "en"; document.documentElement.dir = "ltr"; delete document.documentElement.dataset.theme; });
 
 describe("session gate", () => {
   it("when the server says we are not signed in, shows sign-in", async () => {
@@ -322,6 +322,16 @@ describe("membership screen", () => {
     fireEvent.change(screen.getByLabelText("Fee (e.g. 50.00)"), { target: { value: "25.50" } });
     fireEvent.click(screen.getByRole("button", { name: "Add category" }));
     await waitFor(() => expect(createCategory).toHaveBeenCalledWith("o1", { name: "Student", kind: "individual", feeCents: 2550, currency: "USD", period: "year", active: true }));
+  });
+  it("the add-member form appears as soon as the first category exists, without reloading the page", async () => {
+    let list: typeof cats = [];
+    const createCategory = vi.fn(async () => { list = [cats[0]!]; return { id: "y" }; });
+    await renderApp(setup([], ALL, { listCategories: async () => list, createCategory }));
+    await screen.findByText("No categories yet. Add one so people can join.");
+    expect(screen.queryByLabelText("Full name")).toBeNull(); // nothing to put a member in yet
+    fireEvent.change(screen.getByLabelText("Category name"), { target: { value: "Individual" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add category" }));
+    expect(await screen.findByLabelText("Full name")).toBeTruthy(); // the members section saw the new category
   });
   it("a negative or invalid category fee is explained before any request", async () => {
     const createCategory = vi.fn();
@@ -1036,7 +1046,7 @@ describe("two-factor setup shows a scannable QR code", () => {
     expect(svg.querySelector("path")!.getAttribute("d")).toBe(qrPath(encodeQr(URI)));
     expect(screen.getByLabelText("Secret key").textContent).toBe("JBSWY3DPEHPK3PXP");
     expect(screen.getByText(/Scan this code with your authenticator app/)).toBeTruthy();
-    expect(container.querySelector("svg rect")!.getAttribute("fill")).toBe("#fff"); // always dark-on-light, even in dark mode
+    expect(svg.querySelector("rect")!.getAttribute("fill")).toBe("#fff"); // always dark-on-light, even in dark mode
   });
   it("a link too long to encode shows no broken image, only the text instructions", async () => {
     await renderApp(setup(`otpauth://totp/${"x".repeat(300)}`));
@@ -1213,7 +1223,7 @@ describe("public donate page", () => {
       const h = await screen.findByRole("heading");
       expect(h.textContent).not.toMatch(/Give to/);
       expect(document.documentElement.dir).toBe("rtl");
-      expect(screen.getByRole("button").textContent).not.toMatch(/Give/);
+      expect(within(screen.getByRole("main")).getByRole("button").textContent).not.toMatch(/Give/);
       cleanup();
     }
   });
@@ -1622,7 +1632,7 @@ describe("public pay page", () => {
       await renderApp(setup(), lg);
       expect((await screen.findByRole("heading")).textContent).toBe(CATALOGS[lg]["pay.title"]);
       expect(document.documentElement.dir).toBe("rtl");
-      expect(screen.getByRole("button").textContent).toContain("$250.00");
+      expect(within(screen.getByRole("main")).getByRole("button").textContent).toContain("$250.00");
       cleanup();
     }
   });
@@ -2027,5 +2037,37 @@ describe("report cards", () => {
       expect(document.documentElement.dir).toBe("rtl");
       cleanup();
     }
+  });
+});
+
+
+describe("app shell", () => {
+  const signedIn = () => { navigate("/"); return fakeApi({ me: async () => me({ mfaEnabled: true }), listOrgs: async () => [org()] }); };
+
+  it("has a navigation landmark that marks the current page, and a skip link that moves focus to the main content", async () => {
+    await renderApp(signedIn());
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Home" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).getByRole("link", { name: "Security" }).getAttribute("aria-current")).toBeNull();
+    expect(within(nav).getByRole("button", { name: "Sign out" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Skip to content" }));
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+  it("the theme switch says what it will do, applies the choice at once and remembers it", async () => {
+    await renderApp(signedIn());
+    fireEvent.click(screen.getByRole("button", { name: "Switch to the dark theme" }));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("theme")).toBe("dark");
+    fireEvent.click(await screen.findByRole("button", { name: "Switch to the light theme" }));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(localStorage.getItem("theme")).toBe("light");
+  });
+  it("signed-out and public pages share the slim top bar (brand, language, theme) and the main landmark", async () => {
+    navigate("/signin");
+    await renderApp(fakeApi({ me: async () => { throw new Error("401"); } }));
+    expect(screen.getByRole("main")).toBeTruthy();
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Switch to the (dark|light) theme/ })).toBeTruthy();
+    expect(screen.getByLabelText("Language")).toBeTruthy();
   });
 });

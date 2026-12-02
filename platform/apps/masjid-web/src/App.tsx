@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Api, Me } from "./api.ts";
 import { LanguageSwitcher, LocaleProvider, useT, type Locale } from "./i18n.tsx";
 import { matchPath } from "./logic.ts";
@@ -14,7 +14,8 @@ import { SchoolPage } from "./screens/school.tsx";
 import { MasjidPage } from "./screens/masjid.tsx";
 import { MembershipPage } from "./screens/membership.tsx";
 import { OrgPage, Orgs } from "./screens/orgs.tsx";
-import { AppContext } from "./ui.tsx";
+import { Icon, StarMark } from "./icons.tsx";
+import { AppContext, Brand, SkipLink, ThemeToggle } from "./ui.tsx";
 
 export const SESSION_EXPIRED = "session-expired";
 type Auth = { status: "loading" } | { status: "out" } | { status: "in"; me: Me };
@@ -22,6 +23,23 @@ type Auth = { status: "loading" } | { status: "out" } | { status: "in"; me: Me }
 /** `locale` is only for tests; real users get the saved choice, ?lang=, or their browser language. */
 export function App({ api, locale }: { api: Api; locale?: Locale }) {
   return <LocaleProvider initial={locale}><Shell api={api} /></LocaleProvider>;
+}
+
+/** Signed-out and public pages: a slim top bar (brand, language, theme) over the page. `auth` adds the split brand panel used by sign-in and sign-up. */
+function Bare({ children, auth = false }: { children: React.ReactNode; auth?: boolean }) {
+  const { t } = useT();
+  return (
+    <>
+      <SkipLink />
+      <header className="topbar"><nav aria-label={t("nav.main")}><Brand /><span className="grow" /><LanguageSwitcher /><ThemeToggle /></nav></header>
+      {auth ? (
+        <main id="main" tabIndex={-1} className="auth">
+          <aside className="auth-art" aria-hidden="true"><StarMark size={44} /><p className="auth-name">{t("app.name")}</p><p className="auth-tag">{t("brand.tagline")}</p></aside>
+          <div className="auth-body">{children}</div>
+        </main>
+      ) : <main id="main" tabIndex={-1} className="narrow">{children}</main>}
+    </>
+  );
 }
 
 function Shell({ api }: { api: Api }) {
@@ -46,14 +64,14 @@ function Shell({ api }: { api: Api }) {
   // The public membership form needs no session: show it at once, signed in or not.
   const join = matchPath("/join/:slug", path);
   const donate = matchPath("/donate/:slug", path);
-  if (donate) return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main><DonatePage api={api} slug={donate.slug!} /></main></>;
+  if (donate) return <Bare><DonatePage api={api} slug={donate.slug!} /></Bare>;
   const apply = matchPath("/apply/:slug", path);
-  if (apply) return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main><ApplyPage api={api} slug={apply.slug!} /></main></>;
+  if (apply) return <Bare><ApplyPage api={api} slug={apply.slug!} /></Bare>;
   const pay = matchPath("/pay/:token", path);
-  if (pay) return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main><PayPage api={api} token={pay.token!} /></main></>;
-  if (join) return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main><JoinPage api={api} slug={join.slug!} /></main></>;
+  if (pay) return <Bare><PayPage api={api} token={pay.token!} /></Bare>;
+  if (join) return <Bare><JoinPage api={api} slug={join.slug!} /></Bare>;
 
-  if (auth.status === "loading") return <main><p>{t("common.loading")}</p></main>;
+  if (auth.status === "loading") return <Bare><p className="loading" role="status"><span className="bar" aria-hidden="true" /><span>{t("common.loading")}</span></p></Bare>;
 
   if (auth.status === "out") {
     const body = path.startsWith("/signup") ? <SignUp api={api} />
@@ -63,17 +81,27 @@ function Shell({ api }: { api: Api }) {
       : path.startsWith("/forgot") ? <ForgotPassword api={api} />
       : path.startsWith("/reset") ? <ResetPassword api={api} />
       : <SignIn api={api} onSignedIn={async () => { await refresh(); navigate("/", true); }} />;
-    return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main>{body}</main></>;
+    return <Bare auth>{body}</Bare>;
   }
 
   const { me } = auth;
-  if (me.mfaEnabled && !me.mfaVerified) return <><header><nav aria-label={t("nav.main")}><LanguageSwitcher /></nav></header><main><MfaChallenge api={api} onVerified={refresh} onSignOut={signOut} /></main></>;
+  if (me.mfaEnabled && !me.mfaVerified) return <Bare auth><MfaChallenge api={api} onVerified={refresh} onSignOut={signOut} /></Bare>;
 
   const org = matchPath("/orgs/:id", path), masjid = matchPath("/masjids/:id", path), membership = matchPath("/orgs/:id/membership", path), donations = matchPath("/orgs/:id/donations", path), school = matchPath("/orgs/:id/school", path);
   return (
     <AppContext.Provider value={{ api, me, refresh, signOut }}>
-      <header><nav aria-label={t("nav.main")}><Link to="/">{t("nav.home")}</Link> <Link to="/security">{t("nav.security")}</Link> <button type="button" className="link" onClick={() => void signOut()}>{t("nav.signOut")}</button><LanguageSwitcher /></nav></header>
-      <main>
+      <div className="shell">
+        <SkipLink />
+        <header className="sidebar">
+          <Brand to="/" />
+          <nav aria-label={t("nav.main")} className="side-nav">
+            <Link to="/" aria-current={path.split("?")[0] === "/" ? "page" : undefined}><Icon name="home" /><span>{t("nav.home")}</span></Link>
+            <Link to="/security" aria-current={path.startsWith("/security") ? "page" : undefined}><Icon name="shield" /><span>{t("nav.security")}</span></Link>
+            <button type="button" className="nav-out" onClick={() => void signOut()}><Icon name="logout" /><span>{t("nav.signOut")}</span></button>
+          </nav>
+          <div className="side-foot"><LanguageSwitcher /><ThemeToggle /></div>
+        </header>
+      <main id="main" tabIndex={-1}>
         {path.startsWith("/portal-invite") ? <AcceptPortalInvite api={api} />
           : path.split("?")[0] === "/portal" ? <PortalPage />
           : path.startsWith("/accept-invite") ? <AcceptInvite api={api} />
@@ -86,6 +114,7 @@ function Shell({ api }: { api: Api }) {
           : path.split("?")[0] === "/" || path.startsWith("/signin") ? <Orgs />
           : <section><h1>{t("notFound.title")}</h1><p><Link to="/">{t("notFound.home")}</Link></p></section>}
       </main>
+      </div>
     </AppContext.Provider>
   );
 }
