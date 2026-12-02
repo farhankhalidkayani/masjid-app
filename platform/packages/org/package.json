@@ -1,0 +1,10 @@
+{
+  "name": "@platform/org",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": { "@platform/db": "workspace:*", "pg": "^8.13.0" },
+  "devDependencies": { "@types/pg": "^8.11.0" }
+}

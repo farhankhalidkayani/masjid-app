@@ -1,0 +1,12 @@
+# 0013 In-house QR code for two-factor setup
+
+**Status:** accepted 2026-11-20
+
+**Decision:** `apps/masjid-web/src/qr.ts` is a QR Code (ISO 18004) encoder written in-house, about 190 lines, no dependency (ADR 0001): byte mode, error-correction level M, versions 1 to 10 (up to **213 bytes**, enough for any `otpauth://` link; longer text throws a clear `RangeError` and the screen falls back to the typed key). It does its own Reed-Solomon over GF(256), block interleaving, function patterns, all eight masks with the standard four-rule penalty scoring, and BCH-protected format and version information. `QrCode.tsx` renders an inline SVG (always black on white with the 4-module quiet zone, `role="img"` with a translated label). The Security page shows the code and keeps the typed key as a fallback.
+
+**How it was verified (an encoder bug would silently break enrolment):**
+1. **Independent decoder, once:** 224 symbols (every length from 1 to 213 bytes, covering versions 1 to 10 and all eight masks, plus Arabic, Urdu, accented and emoji text and the real `otpauth` link) were written as images and decoded by OpenCV in a throwaway virtual environment. OpenCV's default detector missed 12 of them; a more robust strategy decoded **all 224**, so every symbol is valid (the misses were the detector's own flakiness). OpenCV is not a project dependency.
+2. **Permanent pure-TypeScript tests** (`test/qr.test.ts`): an independent reader written from the spec undoes the mask, reads the data back in zig-zag order, deinterleaves, checks every Reed-Solomon block has **zero syndromes** and parses the bit stream back to the exact original bytes, for every length 0 to 213 and all eight masks; both copies of the format and version information are checked against independently computed BCH codes; finder, timing, alignment and dark-module patterns; byte capacity per version against the standard's table; the chosen mask has the lowest penalty; analytic penalty values; golden hashes of four symbols that OpenCV decoded.
+3. **Mutation-verified:** a wrong generator polynomial, field polynomial, format constant, block order or alignment position each fails tests.
+
+**Limits:** no other error-correction levels, no versions above 10, no numeric/alphanumeric/kanji modes (byte mode only), no ECI headers, and no scanning on the page (users scan with their authenticator app). A real device scan of the on-screen code is a manual check worth doing once.
