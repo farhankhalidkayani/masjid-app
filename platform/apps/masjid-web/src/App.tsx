@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Api, Me } from "./api.ts";
 import { LanguageSwitcher, LocaleProvider, useT, type Locale } from "./i18n.tsx";
 import { matchPath } from "./logic.ts";

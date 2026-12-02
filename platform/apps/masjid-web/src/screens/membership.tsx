@@ -22,18 +22,23 @@ export function MembershipPage({ orgId }: { orgId: string }) {
       <h1 id="h">{t("mem.title")}</h1>
       {!can("membership.read")
         ? <p className="notice">{t("mem.noAccess")}</p>
-        : <>
-            <Categories orgId={orgId} canWrite={can("membership.write")} />
-            <Members orgId={orgId} canWrite={can("membership.write")} canPay={can("membership.payments")} />
-          </>}
+        : <MembershipBody orgId={orgId} canWrite={can("membership.write")} canPay={can("membership.payments")} />}
     </section>
   );
 }
 
-function Categories({ orgId, canWrite }: { orgId: string; canWrite: boolean }) {
-  const { t, locale } = useT();
+type CatState = { data?: Category[]; error?: unknown; reload: () => void };
+
+/** The category list is loaded once and shared: adding or deactivating a category must reach the members form at once. */
+function MembershipBody({ orgId, canWrite, canPay }: { orgId: string; canWrite: boolean; canPay: boolean }) {
   const { api } = useApp();
   const cats = useAsync(() => api.listCategories(orgId), [orgId]);
+  return <><Categories orgId={orgId} canWrite={canWrite} cats={cats} /><Members orgId={orgId} canWrite={canWrite} canPay={canPay} cats={cats} /></>;
+}
+
+function Categories({ orgId, canWrite, cats }: { orgId: string; canWrite: boolean; cats: CatState }) {
+  const { t, locale } = useT();
+  const { api } = useApp();
   const [name, setName] = useState(""), [kind, setKind] = useState<CategoryKind>("individual"), [fee, setFee] = useState("0"), [period, setPeriod] = useState<Period>("year");
   const add = useSubmit(async () => {
     const cents = parseMoney(fee);
@@ -70,11 +75,10 @@ function Categories({ orgId, canWrite }: { orgId: string; canWrite: boolean }) {
   );
 }
 
-function Members({ orgId, canWrite, canPay }: { orgId: string; canWrite: boolean; canPay: boolean }) {
+function Members({ orgId, canWrite, canPay, cats }: { orgId: string; canWrite: boolean; canPay: boolean; cats: CatState }) {
   const { t } = useT();
   const { api } = useApp();
   const [filter, setFilter] = useState<Filter>("all"), [q, setQ] = useState("");
-  const cats = useAsync(() => api.listCategories(orgId), [orgId]);
   const members = useAsync(() => api.listMemberRecords(orgId, { ...(filter !== "all" && filter !== "expiring" && { status: filter }), ...(filter === "expiring" && { expiring: 30 }), ...(q.trim() && { q: q.trim() }) }), [orgId, filter, q]);
   const [open, setOpen] = useState<string | null>(null);
   return (
