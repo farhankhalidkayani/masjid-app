@@ -1,0 +1,40 @@
+# Production-shaped stack: Postgres, a one-shot migration step, and the app (API + web). Put a TLS-terminating reverse proxy in front
+# (Caddy, nginx, a cloud load balancer) and set TRUST_PROXY=true. Secrets come from an env file, never from this file:
+#   docker compose -f compose.prod.yaml --env-file prod.env up -d --wait
+# See docs/DEPLOY.md for every variable.
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: platform
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d platform"], interval: 5s, timeout: 3s, retries: 20 }
+  migrate:
+    image: ${IMAGE:-platform:latest}
+    build: .
+    restart: "no"
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_ADMIN_URL: postgres://postgres:${POSTGRES_PASSWORD}@db:5432/platform
+      DATABASE_APP_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD}
+    command: ["node", "--experimental-strip-types", "--no-warnings", "packages/db/src/cli.ts"]
+  app:
+    image: ${IMAGE:-platform:latest}
+    restart: unless-stopped
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    ports: ["${HOST_PORT:-3000}:3000"]
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      DATABASE_URL: postgres://platform_app:${APP_DB_PASSWORD}@db:5432/platform
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:?set AUTH_SECRET_KEY (openssl rand -hex 32)}
+      PUBLIC_URL: ${PUBLIC_URL:?set PUBLIC_URL (https://your-domain)}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      DONATION_CURRENCY: ${DONATION_CURRENCY:-USD}
+volumes:
+  pgdata:

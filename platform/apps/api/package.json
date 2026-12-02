@@ -1,0 +1,25 @@
+{
+  "name": "@platform/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "start": "node --experimental-strip-types src/main.ts"
+  },
+  "dependencies": {
+    "@platform/auth": "workspace:*",
+    "@platform/db": "workspace:*",
+    "@platform/masjid-domain": "workspace:*",
+    "@platform/messaging": "workspace:*",
+    "@platform/org": "workspace:*",
+    "@platform/payments": "workspace:*",
+    "@platform/school-domain": "workspace:*",
+    "hono": "^4.13.19",
+    "pg": "^8.13.0"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.11.0"
+  }
+}

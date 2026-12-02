@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Prayer times</title>
+<style>
+  /* Everything is sized by min(width-based, height-based) so the whole screen fits any TV shape without scrolling. */
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b1620; color: #f3f4f6; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow: hidden; cursor: none; }
+  .d { box-sizing: border-box; height: 100vh; padding: min(2.2vw, 3.2vh) 3vw; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-auto-rows: auto; gap: min(1.6vw, 2.2vh); }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 2vw; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: min(3.6vw, 6vh); } .dates { font-size: min(2vw, 3.4vh); color: #9ca3af; display: flex; gap: 2vw; flex-wrap: wrap; }
+  .hero { display: flex; justify-content: space-between; align-items: center; gap: 3vw; }
+  .clock { font-size: min(9vw, 14vh); font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .next { text-align: end; } [data-role=nextlabel] { font-size: min(2.4vw, 4vh); color: #9ca3af; }
+  .count { font-size: min(7vw, 11vh); font-weight: 700; color: #34d399; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  table { width: 100%; border-collapse: collapse; font-size: min(3.3vw, calc(25vh / var(--n, 6))); align-self: stretch; } /* --n = number of rows, so more rows (Jumu'ah slots) shrink the text instead of overflowing */
+  th { text-align: start; font-size: min(1.8vw, 2.4vh); color: #9ca3af; padding: .2vh 1.5vw; } td { padding: calc(6vh / var(--n, 6)) 1.5vw; line-height: 1.2; border-top: 1px solid #1f2937; font-variant-numeric: tabular-nums; }
+  td:first-child { font-weight: 700; } tr.jumuah td { color: #fcd34d; } tr.current td { background: #064e3b; color: #ecfdf5; }
+  .camp { display: flex; align-items: center; gap: 2vw; background: #111c28; border-radius: 1vw; padding: min(.8vw, 1.1vh) 2vw; font-size: min(2vw, 3.2vh); }
+  .camp[hidden] { display: none; } .campname { white-space: nowrap; max-width: 30%; overflow: hidden; text-overflow: ellipsis; }
+  .bar { flex: 1; height: min(1.6vw, 2.6vh); background: #1f2937; border-radius: 999px; overflow: hidden; } .bar[hidden] { display: none; }
+  .fill { height: 100%; background: #34d399; border-radius: 999px; transition: width .6s; } .camptext { color: #d1d5db; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ann { background: #1f2937; border-radius: 1vw; padding: min(1.2vw, 1.6vh) 2vw; font-size: min(2.4vw, 3.8vh); } .ann p { margin: .3vh 0 0; color: #d1d5db; font-size: min(2vw, 3.2vh); }
+  .ann.urgent { background: #7f1d1d; } .ann[hidden], .offline[hidden] { display: none; }
+  .offline { font-size: min(1.6vw, 2.6vh); color: #fbbf24; }
+  [dir=rtl] .next { text-align: start; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="/display.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+# 0025 Deployment: one container, one origin
+
+**Status:** accepted 2026-11-24 (extends ADR 0001 minimal dependencies, ADR 0006 cookie sessions)
+
+**Decision:** ship one image that contains the API and the built web app. The API process serves the web app (`WEB_DIST`) with an in-house static handler (`apps/api/src/static.ts`, no dependency): same origin, so the HttpOnly cookie, the CSRF header and the Origin check keep working with no CORS and no second service; one thing to deploy and one thing to monitor. A CDN or a separate static host can be added later without changing the API (leave `WEB_DIST` unset).
+
+**The static handler:** paths are confined to the directory (parent paths in any spelling, encoded slashes, NUL bytes and broken escapes never leave it); unknown paths without a file extension get `index.html` (client-side routes); missing files with an extension are real 404s; `/v1/*` is never answered with a page; source maps are never served; only GET and HEAD. Headers: a strict `Content-Security-Policy` (scripts only from the same origin, no eval, no framing, no objects), `nosniff`, `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, HSTS when `PUBLIC_URL` is https; `index.html` is `no-cache`, content-hashed `/assets/*` are cached for a year as immutable.
+
+**The image** (`Dockerfile`): multi-stage; the build stage compiles the web app, the runtime stage has production dependencies only and runs the TypeScript sources with Node's built-in type stripping (no transpile step, nothing to drift), as the unprivileged `node` user, with a health check on `/healthz`. About 400 MB.
+
+**Migrations** run as a separate one-shot step of the same image (`packages/db/src/cli.ts`, needs `DATABASE_ADMIN_URL`; `DATABASE_APP_PASSWORD` sets the `platform_app` login password), before the app starts. The app itself connects as `platform_app` only (no superuser, no row-level-security bypass). Forward-only: rollback means restoring a backup.
+
+**Compose and CI:** `compose.prod.yaml` (Postgres, migrate, app; secrets from an env file), `.github/workflows/ci.yml` (`pnpm check`, the browser end-to-end run against a Postgres service, and the image smoke test), `docs/DEPLOY.md` (variables, first start, Resend and Stripe go-live steps, backups, upgrades).
+
+**Verification:** 8 static-handler tests (SPA fallback and headers, caching and types, real 404s and no source maps, twelve traversal spellings, the API namespace, HSTS only on https, no pages without `WEB_DIST`, config validation) and seven deliberate breakages each caught; the image was built and started against a throwaway Postgres: all migrations applied by the migrate step, the app became healthy, 5 black-box checks passed (`e2e/smoke.mjs`), and a real Chrome used the production build (sign-up, right-to-left, the public pages) with **zero** content-security-policy violations (`e2e/smoke-browser.mjs`).
+
+**Limits (ponytail):** the workflow's actions are pinned by major version (pin by commit SHA before relying on it for production deploys); no image push or deploy job (CI builds and tests only: choose a registry and host first); no TLS in the image (use a proxy); rate limits and the hashing queue are per instance; no zero-downtime migration strategy (migrations run before the new app starts, each in one transaction); no log shipping or metrics endpoint; the image is Debian slim, not distroless; `docs/` and Markdown are excluded from the image.
