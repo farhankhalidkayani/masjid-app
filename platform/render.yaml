@@ -8,8 +8,9 @@ services:
     dockerfilePath: ./platform/Dockerfile
     dockerContext: ./platform
     healthCheckPath: /healthz
-    # Free instances have no pre-deploy step, so migrations run first on every start (they are idempotent), then the server.
-    dockerCommand: sh -c "node --experimental-strip-types --no-warnings packages/db/src/cli.ts && exec node --experimental-strip-types --no-warnings apps/api/src/main.ts"
+    # Free instances have no pre-deploy step, so migrations run on every start (they are idempotent): Node preloads the migration script,
+    # then starts the server. Render does not run this through a shell, so no `&&` or quotes here.
+    dockerCommand: node --experimental-strip-types --no-warnings --import ./packages/db/src/cli.ts apps/api/src/main.ts
     envVars:
       # Both are the same Neon DIRECT connection string (the one without "-pooler"; it ends in ?sslmode=require). The migration step uses it
       # as the admin; the app swaps in the restricted platform_app role with DATABASE_APP_PASSWORD (apps/api/src/config.ts), so row-level
