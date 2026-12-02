@@ -35,6 +35,12 @@ describe("loadConfig", () => {
     const c = loadConfig({ ...prod, MAIL_LOG_ONLY: "true" });
     expect(c.resend).toBeUndefined(); expect(c.smtp).toBeUndefined();
   });
+  it("two-factor is required by default; REQUIRE_MFA=false makes it optional; anything else is refused", () => {
+    expect(loadConfig(ok).requireMfa).toBe(true);
+    expect(loadConfig({ ...ok, REQUIRE_MFA: "true" }).requireMfa).toBe(true);
+    expect(loadConfig({ ...ok, REQUIRE_MFA: "false" }).requireMfa).toBe(false);
+    expect(() => loadConfig({ ...ok, REQUIRE_MFA: "no" })).toThrow(/REQUIRE_MFA/);
+  });
   it("accepts PORT=0 (ephemeral) and explicit ports", () => {
     expect(loadConfig({ ...ok, PORT: "0" }).port).toBe(0);
     expect(loadConfig({ ...ok, PORT: "8080" }).port).toBe(8080);

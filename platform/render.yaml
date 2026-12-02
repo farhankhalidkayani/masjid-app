@@ -27,6 +27,8 @@ services:
         sync: false
       - key: TRUST_PROXY         # Render's proxy sets X-Forwarded-For
         value: "true"
+      - key: REQUIRE_MFA         # two-factor optional for this private trial; remove this line (default: required) before real member or donor data
+        value: "false"
       - key: MAIL_LOG_ONLY       # no email provider yet: emails (verification and reset links) are printed to the service log
         value: "true"
       - key: REMINDER_JOB        # the overdue-fee reminders need email; off until a mail provider is set

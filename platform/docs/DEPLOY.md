@@ -25,6 +25,7 @@ CI (`.github/workflows/ci.yml`) runs the full check, the browser end-to-end run 
 | `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` | for online payments | Both or neither. A test key is refused in production |
 | `DONATION_CURRENCY` | no | Three letters, default `USD` (one currency for the whole platform) |
 | `TRUST_PROXY` | behind a proxy | `true` only when your own reverse proxy sets `X-Forwarded-For`; otherwise rate limits see the proxy's address |
+| `REQUIRE_MFA` | no | `true` (default): owner, admin and finance must turn on two-factor before using their organisation. `false` makes it optional: private trials only, set it back to `true` before real member or donor data goes in |
 | `REMINDER_JOB` | no | `off` stops the overdue-fee reminder job in a process (run it in exactly one if you scale out; it is also safe in several) |
 | `PORT` | no | Default 3000 |
 

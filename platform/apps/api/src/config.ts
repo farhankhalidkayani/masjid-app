@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 export interface SmtpSettings { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string; hello: string }
 export interface ResendSettings { apiKey: string; from: string }
 export interface StripeSettings { secretKey: string; webhookSecret: string; currency: string }
-export interface Config { databaseUrl: string; authSecretKey: Buffer; publicUrl: string; port: number; production: boolean; trustProxy: boolean; smtp?: SmtpSettings; rateLimitOff?: true; reminderJobOff?: true; webDist?: string; resend?: ResendSettings; stripe?: StripeSettings }
+export interface Config { databaseUrl: string; authSecretKey: Buffer; publicUrl: string; port: number; production: boolean; trustProxy: boolean; smtp?: SmtpSettings; rateLimitOff?: true; reminderJobOff?: true; requireMfa: boolean; webDist?: string; resend?: ResendSettings; stripe?: StripeSettings }
 
 /** Validates all environment variables at once so a bad deploy fails at boot with one clear message. */
 export function loadConfig(env: Record<string, string | undefined>): Config {
@@ -49,8 +49,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (env.SMTP_SECURE !== undefined && env.SMTP_SECURE !== "true" && env.SMTP_SECURE !== "false") problems.push("SMTP_SECURE must be true or false");
     smtp = { host: env.SMTP_HOST, port: sport, secure: env.SMTP_SECURE === "true" || (env.SMTP_SECURE === undefined && sport === 465), ...(env.SMTP_USER && { user: env.SMTP_USER, pass: env.SMTP_PASS ?? "" }), from: env.MAIL_FROM ?? "", hello: new URL(publicUrl || "http://localhost").hostname };
   } else if (production && !resend && env.MAIL_LOG_ONLY !== "true") problems.push("RESEND_API_KEY or SMTP_HOST (with MAIL_FROM) is required in production so emails can be delivered (or set MAIL_LOG_ONLY=true to print emails to the log: private pre-launch use only, nobody receives them)");
+  if (env.REQUIRE_MFA !== undefined && env.REQUIRE_MFA !== "true" && env.REQUIRE_MFA !== "false") problems.push("REQUIRE_MFA must be true or false (default true: owner, admin and finance must use two-factor; false makes it optional, for private trials only)");
   if (env.WEB_DIST && !existsSync(`${env.WEB_DIST}/index.html`)) problems.push("WEB_DIST must be a directory containing index.html (the output of `pnpm --filter @platform/masjid-web build`)");
   if (env.RATE_LIMIT === "off" && production) problems.push("RATE_LIMIT=off is for automated tests only and is refused in production");
   if (problems.length) throw new Error(`invalid configuration:\n - ${problems.join("\n - ")}`);
-  return { databaseUrl: appUrl, authSecretKey: Buffer.from(key, "hex"), publicUrl, port, production, trustProxy: env.TRUST_PROXY === "true", ...(smtp && { smtp }), ...(resend && { resend }), ...(stripe && { stripe }), ...(env.RATE_LIMIT === "off" && !production && { rateLimitOff: true as const }), ...(env.REMINDER_JOB === "off" && { reminderJobOff: true as const }), ...(env.WEB_DIST && { webDist: env.WEB_DIST }) };
+  return { databaseUrl: appUrl, authSecretKey: Buffer.from(key, "hex"), publicUrl, port, production, trustProxy: env.TRUST_PROXY === "true", requireMfa: env.REQUIRE_MFA !== "false", ...(smtp && { smtp }), ...(resend && { resend }), ...(stripe && { stripe }), ...(env.RATE_LIMIT === "off" && !production && { rateLimitOff: true as const }), ...(env.REMINDER_JOB === "off" && { reminderJobOff: true as const }), ...(env.WEB_DIST && { webDist: env.WEB_DIST }) };
 }
