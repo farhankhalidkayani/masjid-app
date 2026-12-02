@@ -13,7 +13,8 @@
     "check": "pnpm typecheck && pnpm deps && pnpm --filter @platform/masjid-web build && pnpm test",
     "e2e": "node --experimental-strip-types --no-warnings e2e/run.mjs",
     "e2e:features": "node --experimental-strip-types --no-warnings e2e/features.mjs",
-    "e2e:shots": "node --experimental-strip-types --no-warnings e2e/shots.mjs"
+    "e2e:shots": "node --experimental-strip-types --no-warnings e2e/shots.mjs",
+    "e2e:live": "node --experimental-strip-types --no-warnings e2e/live.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.6",

@@ -60,7 +60,7 @@ For email, set `RESEND_API_KEY` and `MAIL_FROM` (Resend, ADR 0012; the sender do
 
 Online donations: set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (and optionally `DONATION_CURRENCY`) to turn on `POST /v1/public/masjids/:slug/campaigns/:id/donate` and the `POST /v1/webhooks/stripe` receiver (ADR 0017). Without them both are off. Donors give at `/donate/<masjid-slug>` (public page).
 
-The interface follows the design system in ADR 0026 (tokens, light/dark, right-to-left, responsive); `pnpm e2e:shots` screenshots every key screen across themes, languages and screen sizes for review. `pnpm e2e` drives the whole product through a real Chrome as a role-by-role journey (ADR 0019); `pnpm e2e:features` goes screen by screen (every control, phone layout, Arabic/Urdu, labels). Run both before releases, never at the same time (they share a database).
+The interface follows the design system in ADR 0026 (tokens, light/dark, right-to-left, responsive); `pnpm e2e:live` runs real Chrome against a deployed site (needs LIVE_URL and the host API settings, see the header of e2e/live.mjs); `pnpm e2e:shots` screenshots every key screen across themes, languages and screen sizes for review. `pnpm e2e` drives the whole product through a real Chrome as a role-by-role journey (ADR 0019); `pnpm e2e:features` goes screen by screen (every control, phone layout, Arabic/Urdu, labels). Run both before releases, never at the same time (they share a database).
 
 Report cards (ADR 0024): staff define a period, teachers comment, publishing freezes a card per student; parents read them in the portal; staff can print.
 
