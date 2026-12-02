@@ -14,8 +14,9 @@ pool.on("error", (e) => console.log(JSON.stringify({ level: "warn", msg: "idle d
 // Real mail when SMTP is configured; otherwise (development only: loadConfig insists on SMTP in production) emails are printed.
 const mailer = cfg.resend ? createResendMailer(cfg.resend) : cfg.smtp ? createSmtpMailer(cfg.smtp) : consoleMailer;
 const auth = createAuth({ pool, mailer, secretKey: cfg.authSecretKey, baseUrl: cfg.publicUrl, compose: (kind, v) => renderEmail(kind, v.locale, { link: v.link }) });
-const server = await serve(createApp({ pool, auth, mailer, ...(cfg.rateLimitOff && { rateLimit: false as const }), publicOrigin: cfg.publicUrl, ...(cfg.webDist && { webDist: cfg.webDist }), ...(cfg.stripe && { payments: { provider: createStripeProvider(cfg.stripe), currency: cfg.stripe.currency } }) }), { port: cfg.port, trustProxy: cfg.trustProxy });
+const server = await serve(createApp({ pool, auth, mailer, requireMfa: cfg.requireMfa, ...(cfg.rateLimitOff && { rateLimit: false as const }), publicOrigin: cfg.publicUrl, ...(cfg.webDist && { webDist: cfg.webDist }), ...(cfg.stripe && { payments: { provider: createStripeProvider(cfg.stripe), currency: cfg.stripe.currency } }) }), { port: cfg.port, trustProxy: cfg.trustProxy });
 console.log(JSON.stringify({ level: "info", msg: "listening", port: server.port }));
+if (!cfg.requireMfa) console.log(JSON.stringify({ level: "warn", msg: "REQUIRE_MFA=false: two-factor is optional for owner, admin and finance. Private trials only." }));
 if (!cfg.reminderJobOff) startReminderJob({ pool, mailer, publicOrigin: cfg.publicUrl, log: (l) => console.log(JSON.stringify(l)) });
 
 const stop = async () => { await server.close(); await pool.end(); process.exit(0); };

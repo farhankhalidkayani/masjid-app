@@ -7,6 +7,7 @@ import { createApp } from "../src/index.ts";
 
 let admin: pg.Client, pool: pg.Pool, close: () => Promise<void>;
 let app: ReturnType<typeof createApp>;
+let relaxed: typeof app; // same database and accounts, but two-factor optional
 let mails: { to: string; subject: string; text: string }[] = [];
 let logs: Record<string, unknown>[] = [];
 const PW = "correct-horse-battery";
@@ -51,6 +52,7 @@ beforeAll(async () => {
     mailer: { send: async (m) => void mails.push(m) },
   });
   app = createApp({ pool, auth, publicOrigin: ORIGIN, mailer: { send: async (m) => void mails.push(m) }, rateLimit: false, log: (l) => void logs.push(l) });
+  relaxed = createApp({ pool, auth, publicOrigin: ORIGIN, rateLimit: false, requireMfa: false, log: () => {} });
 });
 afterAll(() => close());
 
@@ -667,6 +669,20 @@ describe("masjid lifecycle, end to end", () => {
       const e = await call("POST", "/v1/auth/mfa/enroll", { token: lone.token });
       await call("POST", "/v1/auth/mfa/confirm", { token: lone.token, body: { code: totpCode(base32Decode(e.json.secret), stepOf(Date.now())) } });
       expect((await call("GET", `/v1/orgs/${org}/masjids`, { token: lone.token })).status).toBe(200);
+    });
+  });
+
+  describe("requireMfa: false makes two-factor optional (private trials)", () => {
+    it("an owner without a second factor can use the organisation, and the org list no longer says two-factor is required", async () => {
+      const lone = await signIn("optional-mfa-owner@x.test");
+      const org = (await call("POST", "/v1/orgs", { token: lone.token, body: { name: "Optional" } })).json.id;
+      const get = async (path: string) => { const r = await relaxed.request(path, { headers: { authorization: `Bearer ${lone.token}` } }); return { status: r.status, json: await r.json() }; };
+      expect((await get(`/v1/orgs/${org}/masjids`)).status).toBe(200);
+      expect((await get(`/v1/orgs/${org}/members`)).status).toBe(200);
+      expect((await get("/v1/orgs")).json.orgs.find((o: any) => o.id === org).mfaRequired).toBe(false);
+      // the default app still refuses the very same session
+      expect((await call("GET", `/v1/orgs/${org}/masjids`, { token: lone.token })).json.error.code).toBe("mfa_enrollment_required");
+      expect((await call("GET", "/v1/orgs", { token: lone.token })).json.orgs.find((o: any) => o.id === org).mfaRequired).toBe(true);
     });
   });
 

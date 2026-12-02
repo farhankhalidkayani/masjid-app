@@ -37,6 +37,8 @@ export interface Deps {
   payments?: { provider: PaymentProvider; currency: string };
   /** `false` disables limiting (tests). Otherwise override any of the default per-IP limits. */
   rateLimit?: false | Partial<Record<LimitName, { windowMs: number; max: number }>>;
+  /** Owner, admin and finance must have two-factor on before they can use their organisation (default true). false makes it opt-in: private trials only. */
+  requireMfa?: boolean;
   log?: (line: Record<string, unknown>) => void;
 }
 type LimitName = "auth" | "verify" | "public" | "api" | "signup";
@@ -71,7 +73,7 @@ const asset = (f: string) => readFileSync(join(import.meta.dirname, "..", "publi
 const WIDGET_JS = asset("widget.js"), DISPLAY_JS = asset("display.js"), DISPLAY_SW = asset("display-sw.js"), DISPLAY_HTML = asset("display.html");
 const DISPLAY_CSP = "default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
-export function createApp({ pool, auth, publicOrigin, mailer = consoleMailer, payments, webDist, rateLimit, log = (l) => console.log(JSON.stringify(l)) }: Deps) {
+export function createApp({ pool, auth, publicOrigin, mailer = consoleMailer, payments, webDist, rateLimit, requireMfa = true, log = (l) => console.log(JSON.stringify(l)) }: Deps) {
   const app = new Hono<Env>();
   const limiters = rateLimit === false ? null : Object.fromEntries(
     (Object.entries({ ...DEFAULT_LIMITS, ...rateLimit }) as [LimitName, { windowMs: number; max: number }][]).map(([k, v]) => [k, createLimiter(v)]),
@@ -126,7 +128,7 @@ export function createApp({ pool, auth, publicOrigin, mailer = consoleMailer, pa
     const role = await roleIn(pool, s.userId, orgId);
     if (!role) throw new HttpError(404, "not_found");
     if (!can(role, perm)) throw new HttpError(403, "forbidden", "your role cannot do this");
-    if (mfaRequired(role) && !s.mfaEnabled) throw new HttpError(403, "mfa_enrollment_required", "set up two-factor authentication first");
+    if (requireMfa && mfaRequired(role) && !s.mfaEnabled) throw new HttpError(403, "mfa_enrollment_required", "set up two-factor authentication first");
     return role;
   }
   /** Masjid routes are addressed by masjid id; resolve its org (RLS hides other tenants) before authorising. */
@@ -215,7 +217,7 @@ export function createApp({ pool, auth, publicOrigin, mailer = consoleMailer, pa
   });
   app.get("/v1/orgs", authed(), async (c) => {
     const orgs = await listMyOrgs(pool, c.get("session").userId);
-    return c.json({ orgs: orgs.map((o) => ({ ...o, permissions: permissionsFor(o.role), mfaRequired: !!o.role && mfaRequired(o.role) })) }); // UI uses this; it never re-implements the matrix
+    return c.json({ orgs: orgs.map((o) => ({ ...o, permissions: permissionsFor(o.role), mfaRequired: requireMfa && !!o.role && mfaRequired(o.role) })) }); // UI uses this; it never re-implements the matrix
   });
   app.get("/v1/orgs/:id/members", authed(), async (c) => {
     const id = parseId(c); await authorize(c, id, "members.manage");
