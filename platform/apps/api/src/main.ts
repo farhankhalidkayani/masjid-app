@@ -9,6 +9,8 @@ import { serve } from "./server.ts";
 
 const cfg = loadConfig(process.env);
 const pool = new pg.Pool({ connectionString: cfg.databaseUrl, max: 10 });
+// A hosted database (Neon, a restarting Postgres) can drop idle connections: log it and carry on; the pool opens a new one. Unhandled, this event would crash the process.
+pool.on("error", (e) => console.log(JSON.stringify({ level: "warn", msg: "idle database connection lost", error: e.message })));
 // Real mail when SMTP is configured; otherwise (development only: loadConfig insists on SMTP in production) emails are printed.
 const mailer = cfg.resend ? createResendMailer(cfg.resend) : cfg.smtp ? createSmtpMailer(cfg.smtp) : consoleMailer;
 const auth = createAuth({ pool, mailer, secretKey: cfg.authSecretKey, baseUrl: cfg.publicUrl, compose: (kind, v) => renderEmail(kind, v.locale, { link: v.link }) });

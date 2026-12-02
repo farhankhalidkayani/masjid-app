@@ -28,6 +28,13 @@ describe("loadConfig", () => {
     expect([u.username, decodeURIComponent(u.password), u.host, u.pathname]).toEqual(["platform_app", "a+b/c=d@e:f%2 g", "db.internal:5432", "/platform"]);
     expect(loadConfig(ok).databaseUrl).toBe(ok.DATABASE_URL);
   });
+  it("production without any mail provider is refused unless MAIL_LOG_ONLY=true is set explicitly", () => {
+    const prod = { ...ok, NODE_ENV: "production" };
+    expect(() => loadConfig(prod)).toThrow(/MAIL_LOG_ONLY/);
+    expect(() => loadConfig({ ...prod, MAIL_LOG_ONLY: "yes" })).toThrow(/RESEND_API_KEY or SMTP_HOST/);
+    const c = loadConfig({ ...prod, MAIL_LOG_ONLY: "true" });
+    expect(c.resend).toBeUndefined(); expect(c.smtp).toBeUndefined();
+  });
   it("accepts PORT=0 (ephemeral) and explicit ports", () => {
     expect(loadConfig({ ...ok, PORT: "0" }).port).toBe(0);
     expect(loadConfig({ ...ok, PORT: "8080" }).port).toBe(8080);

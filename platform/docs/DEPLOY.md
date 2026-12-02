@@ -48,22 +48,22 @@ Put a reverse proxy in front for TLS (Caddy is the shortest: `your-domain { reve
 3. Stripe: add a webhook endpoint `https://your-domain/v1/webhooks/stripe` with events `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`; copy its signing secret; set both Stripe variables; make one test-mode payment (card 4242 4242 4242 4242) before going live.
 4. Have the Arabic and Urdu texts reviewed by native speakers before real users see them.
 
-## Render (blueprint)
+## Render free tier with Neon
 
-`render.yaml` describes the whole setup: the web service built from the `Dockerfile`, a managed Postgres 17, the migrations as a pre-deploy command, and `/healthz` as the health check.
+`render.yaml` describes one free web service built from `platform/Dockerfile`, using a Neon Postgres database. No email provider and no Stripe yet.
 
-1. Put the repository on GitHub or GitLab (Render deploys from a remote).
-2. In Render: **New > Blueprint**, pick the repository. Render reads `render.yaml` and asks for the secret values:
+1. **Neon:** create a project (Postgres 17 is fine). From the connection details copy the **direct** connection string (turn the "Connection pooling" switch off, so the host has no `-pooler`). It ends in `?sslmode=require`. The pooled endpoint is wrong for this app: it relies on per-connection settings and advisory locks that a transaction pooler breaks.
+2. **Render:** create the service from the repository (New > Blueprint with path `platform/render.yaml`, or the API). Values:
+   - `DATABASE_ADMIN_URL` and `DATABASE_URL`: the same Neon direct string in both.
    - `AUTH_SECRET_KEY`: the output of `openssl rand -hex 32`. Keep a copy: changing it signs everyone out.
-   - `PUBLIC_URL`: `https://<service-name>.onrender.com` (shown after creation; update it if the name differs) or your own domain.
-   - `RESEND_API_KEY` and `MAIL_FROM`: required, since production will not start without mail.
-   - `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`: leave empty to keep online payments off. When you add them, point the Stripe webhook at `<PUBLIC_URL>/v1/webhooks/stripe`.
-3. Apply. The first deploy builds the image, runs the migrations, then starts the app. Check `<PUBLIC_URL>/healthz`, then follow "After the first start" below.
-4. Custom domain: add it under the service's Settings, then set `PUBLIC_URL` to it and redeploy.
+   - `PUBLIC_URL`: `https://<service-name>.onrender.com`, set once Render shows the address (then redeploy).
+3. On each start the container first runs the migrations (idempotent), then the server. Check `<PUBLIC_URL>/healthz`.
 
-How the database roles work here: Render gives only the owner's connection string, so the blueprint passes it to both the migration step (`DATABASE_ADMIN_URL`) and the app (`DATABASE_URL`), plus a generated `DATABASE_APP_PASSWORD`. The migration step gives the restricted `platform_app` role that password, and the app replaces the owner's name and password with `platform_app` before connecting. The app never runs as the owner, and row-level security always applies. Trade-off against `compose.prod.yaml`: the owner's connection string is visible in the app's environment (Render shares one environment between the pre-deploy step and the service).
+**Database roles:** the migrations create the restricted `platform_app` role and give it the generated `DATABASE_APP_PASSWORD`; the app swaps its name and password into the owner's string before connecting, so it never runs as the owner and row-level security always applies. Neon's default role may create roles, which the first migration needs. Trade-off against `compose.prod.yaml`: the owner's string is visible in the service's environment.
 
-**Check on the first deploy:** the first migration creates the `platform_app` role, which needs the `CREATEROLE` privilege. If the pre-deploy log says `permission denied to create role`, Render's database user lacks it; ask Render support, or run the stack with `compose.prod.yaml` on a VM instead.
+**Without email (`MAIL_LOG_ONLY=true`):** production normally refuses to start with no mail provider. This explicit switch prints every email to the service log instead, and nobody receives it. Signing up needs the emailed verification link, so read it from the Render log (search for the address). Fine for a private pre-launch; set `RESEND_API_KEY` and `MAIL_FROM` and remove `MAIL_LOG_ONLY` before real users arrive. Fee reminders are off for the same reason (`REMINDER_JOB=off`).
+
+**Free-tier behaviour:** the service sleeps after 15 minutes without traffic and takes about a minute to wake; Neon's free compute also suspends when idle and wakes in about a second. Signage screens fall back to their saved copy meanwhile, but this is not for real use. To upgrade: choose a paid Render plan (always on) and, if you like, Render's own Postgres instead of Neon.
 
 ## 5. Operating it
 

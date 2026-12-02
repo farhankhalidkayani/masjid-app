@@ -48,7 +48,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     if (env.SMTP_USER && !env.SMTP_PASS) problems.push("SMTP_PASS is required when SMTP_USER is set");
     if (env.SMTP_SECURE !== undefined && env.SMTP_SECURE !== "true" && env.SMTP_SECURE !== "false") problems.push("SMTP_SECURE must be true or false");
     smtp = { host: env.SMTP_HOST, port: sport, secure: env.SMTP_SECURE === "true" || (env.SMTP_SECURE === undefined && sport === 465), ...(env.SMTP_USER && { user: env.SMTP_USER, pass: env.SMTP_PASS ?? "" }), from: env.MAIL_FROM ?? "", hello: new URL(publicUrl || "http://localhost").hostname };
-  } else if (production && !resend) problems.push("RESEND_API_KEY or SMTP_HOST (with MAIL_FROM) is required in production so emails can be delivered");
+  } else if (production && !resend && env.MAIL_LOG_ONLY !== "true") problems.push("RESEND_API_KEY or SMTP_HOST (with MAIL_FROM) is required in production so emails can be delivered (or set MAIL_LOG_ONLY=true to print emails to the log: private pre-launch use only, nobody receives them)");
   if (env.WEB_DIST && !existsSync(`${env.WEB_DIST}/index.html`)) problems.push("WEB_DIST must be a directory containing index.html (the output of `pnpm --filter @platform/masjid-web build`)");
   if (env.RATE_LIMIT === "off" && production) problems.push("RATE_LIMIT=off is for automated tests only and is refused in production");
   if (problems.length) throw new Error(`invalid configuration:\n - ${problems.join("\n - ")}`);

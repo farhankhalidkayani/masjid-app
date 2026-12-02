@@ -1,43 +1,32 @@
-# Render Blueprint: one web service (API + web from the Dockerfile) and a managed Postgres. Dashboard: New > Blueprint > pick this repo.
-# Render asks for every `sync: false` value on creation. Step by step: docs/DEPLOY.md, "Render".
-databases:
-  - name: platform-db
-    plan: basic-256mb          # paid: free databases expire
-    databaseName: platform
-    user: platform_owner
-    postgresMajorVersion: "17"
-
+# Render Blueprint for the free tier with a Neon database (no email, no Stripe yet). The app sits in the platform/ folder of the repository.
+# Render asks for every `sync: false` value on creation. Step by step: docs/DEPLOY.md, "Render free tier with Neon".
 services:
   - type: web
-    name: platform
+    name: masjid-platform
     runtime: docker
-    plan: starter              # paid: free instances sleep, which stalls signage, webhooks and the reminder job
-    dockerfilePath: ./Dockerfile
+    plan: free                 # sleeps after 15 minutes without traffic: the first request afterwards takes about a minute
+    dockerfilePath: ./platform/Dockerfile
+    dockerContext: ./platform
     healthCheckPath: /healthz
-    # Runs the migrations before each deploy goes live, and sets the application role's password (packages/db/src/cli.ts).
-    preDeployCommand: node --experimental-strip-types --no-warnings packages/db/src/cli.ts
+    # Free instances have no pre-deploy step, so migrations run first on every start (they are idempotent), then the server.
+    dockerCommand: sh -c "node --experimental-strip-types --no-warnings packages/db/src/cli.ts && exec node --experimental-strip-types --no-warnings apps/api/src/main.ts"
     envVars:
-      # Render hands out only the owner's connection string. The migration step uses it as the admin URL; the app swaps in the
-      # restricted platform_app role with DATABASE_APP_PASSWORD (apps/api/src/config.ts), so row-level security always applies.
+      # Both are the same Neon DIRECT connection string (the one without "-pooler"; it ends in ?sslmode=require). The migration step uses it
+      # as the admin; the app swaps in the restricted platform_app role with DATABASE_APP_PASSWORD (apps/api/src/config.ts), so row-level
+      # security always applies.
       - key: DATABASE_ADMIN_URL
-        fromDatabase: { name: platform-db, property: connectionString }
+        sync: false
       - key: DATABASE_URL
-        fromDatabase: { name: platform-db, property: connectionString }
+        sync: false
       - key: DATABASE_APP_PASSWORD
         generateValue: true
-      - key: AUTH_SECRET_KEY     # 64 hex characters: openssl rand -hex 32 (Render's generated values are not hex)
+      - key: AUTH_SECRET_KEY     # 64 hex characters: openssl rand -hex 32
         sync: false
-      - key: PUBLIC_URL          # https://your-service.onrender.com, or your own domain once added
+      - key: PUBLIC_URL          # https://<service-name>.onrender.com (or your own domain)
         sync: false
       - key: TRUST_PROXY         # Render's proxy sets X-Forwarded-For
         value: "true"
-      - key: RESEND_API_KEY      # production refuses to start without a mail setup
-        sync: false
-      - key: MAIL_FROM           # a sender on a domain verified in Resend
-        sync: false
-      - key: STRIPE_SECRET_KEY   # optional: leave both Stripe values empty to keep online payments off
-        sync: false
-      - key: STRIPE_WEBHOOK_SECRET
-        sync: false
-      - key: DONATION_CURRENCY
-        value: USD
+      - key: MAIL_LOG_ONLY       # no email provider yet: emails (verification and reset links) are printed to the service log
+        value: "true"
+      - key: REMINDER_JOB        # the overdue-fee reminders need email; off until a mail provider is set
+        value: "off"
